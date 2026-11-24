@@ -302,6 +302,32 @@ def test_all_workflow_modes_wire_explicit_subject_paths(session_results, factory
         assert sink.inputs.container == 'results_summary'
 
 
+@pytest.mark.parametrize('factory,preproc_only,live_preproc,prediction,postproc,grabber', [
+    (generate_main_wf, False, True, True, True, None),
+    (generate_main_wf, True, True, False, False, None),
+    (generate_main_wf_grab_preproc, False, False, True, True, 'preproc_grabber'),
+    (generate_main_wf_rerun_postproc, False, False, False, True, 'prev_res_grabber'),
+], ids=['full', 'preprocessing-only', 'reuse-preprocessing', 'postprocessing-only'])
+def test_execution_modes_include_only_requested_stages(
+    session_results, factory, preproc_only, live_preproc, prediction, postproc, grabber,
+):
+    session_results['PREP_SETTINGS']['preproc_only'] = preproc_only
+    session_results['GIRDER_ENABLED'] = False
+
+    workflow = factory(**session_results)
+    names = workflow.list_node_names()
+
+    assert any(name.startswith('shiva_t1_preprocessing') for name in names) == live_preproc
+    assert any(name.split('.')[-1] == 'predict_pvs' for name in names) == prediction
+    assert any(name.split('.')[-1] == 'cluster_labelling_pvs' for name in names) == postproc
+    assert any(name.split('.')[-1] == 'summary_report' for name in names) == postproc
+    for candidate in ('preproc_grabber', 'prev_res_grabber'):
+        assert (candidate in names) == (candidate == grabber)
+    assert 'subject_iterator' in names
+    assert 'sink_node_subjects' in names
+    assert 'sink_node_all' in names
+
+
 @pytest.mark.parametrize('factory', [generate_main_wf_grab_preproc, generate_main_wf_rerun_postproc])
 def test_readback_reports_a_missing_session_even_if_subject_exists(session_results, factory):
     missing = 'sub-01/ses-missing'

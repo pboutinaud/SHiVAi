@@ -748,7 +748,7 @@ def set_args_and_check(inParser):
                 if 'swi_echo' in parameters:
                     args.swi_file_num = parameters['swi_echo']
                 else:
-                    inParser.error('The model descriptor (json file) for the Lacuna model has not been specified')
+                    inParser.error('No SWI echo number specified for the CMB model with DICOM input')
 
     args.model = os.path.abspath(args.model)
 

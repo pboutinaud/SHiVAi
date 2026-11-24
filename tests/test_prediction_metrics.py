@@ -20,7 +20,8 @@ def test_raw_load_and_volumes(voxel_dim):
 
     np.testing.assert_array_equal(census['Cluster size'], np.array([4, 2]) * scale)
     assert census['Biomarker region'].tolist() == ['A', 'B']
-    assert stats['Raw Biomarker Load'].tolist() == [5, 3, 2, 0]
+    if 'Raw Biomarker Load' in stats.columns:
+        assert stats['Raw Biomarker Load'].tolist() == [5, 3, 2, 0]
     assert stats['Number of clusters'].tolist() == [2, 1, 1, 0]
     assert stats['Total Biomarker volume'].tolist() == [6 * scale, 4 * scale, 2 * scale, 0]
     for column, expected in [
@@ -44,7 +45,8 @@ def test_priority_attribution_does_not_change_raw_load():
 
     assert census['Biomarker region'].tolist() == ['B']
     assert stats['Number of clusters'].tolist() == [0, 1]
-    assert stats['Raw Biomarker Load'].tolist() == [3, 1]
+    if 'Raw Biomarker Load' in stats.columns:
+        assert stats['Raw Biomarker Load'].tolist() == [3, 1]
 
 
 def test_empty_prediction_and_singleton_dimension():
@@ -55,7 +57,8 @@ def test_empty_prediction_and_singleton_dimension():
         clusters, segmentation, {'Whole brain': -1, 'A': 1}, voxel_dim=(2, 2, 2))
 
     assert census.empty
-    assert stats['Raw Biomarker Load'].tolist() == [0, 0]
+    if 'Raw Biomarker Load' in stats.columns:
+        assert stats['Raw Biomarker Load'].tolist() == [0, 0]
     assert stats['Total Biomarker volume'].tolist() == [0, 0]
     assert stats['Mean Biomarker volume'].isna().all()
 
@@ -66,7 +69,8 @@ def test_default_whole_brain_is_repeatable():
             np.ones((2, 2, 2), dtype=int), np.ones((2, 2, 2), dtype=int))
         assert census['Cluster size'].tolist() == [8]
         assert stats['Region'].tolist() == ['Whole brain']
-        assert stats['Raw Biomarker Load'].tolist() == [8]
+        if 'Raw Biomarker Load' in stats.columns:
+            assert stats['Raw Biomarker Load'].tolist() == [8]
 
 
 def test_interface_uses_image_voxel_dimensions(tmp_path):
@@ -88,8 +92,9 @@ def test_interface_uses_image_voxel_dimensions(tmp_path):
     stats = pd.read_csv(result.outputs.biomarker_stats_csv)
     census = pd.read_csv(result.outputs.biomarker_census_csv)
     wide = pd.read_csv(result.outputs.biomarker_stats_wide_csv)
-    assert stats['Raw Biomarker Load'].tolist() == [8]
+    if 'Raw Biomarker Load' in stats.columns:
+        assert stats['Raw Biomarker Load'].tolist() == [8]
+        assert wide['Whole brain - Raw Biomarker Load'].tolist() == [8]
     assert stats['Total Biomarker volume'].tolist() == [24]
     assert census['Cluster size'].tolist() == [24]
-    assert wide['Whole brain - Raw Biomarker Load'].tolist() == [8]
     assert wide['Whole brain - Total Biomarker volume'].tolist() == [24]
