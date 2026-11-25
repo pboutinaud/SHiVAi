@@ -220,9 +220,6 @@ def _resample_one_cluster(val, cluster_data, ori_vox_zooms, source_affine, targe
     tgt_max = np.minimum(tgt_max, np.array(target_shape[:_NDIM]) - 1)
 
     # Project source centroid into sub-crop target voxel coordinates.
-    # Used later to pick the component closest to the true cluster location,
-    # which is more robust than picking the largest component when ringing
-    # artifacts can be bigger than the true signal (e.g. very coarse target).
     src_centroid = coords.mean(axis=0)  # shape (3,)
     src_centroid_h = np.append(src_centroid[:_NDIM], 1.0)
     tgt_centroid = (src_to_tgt @ src_centroid_h)[:_NDIM] - tgt_min
@@ -247,9 +244,8 @@ def _resample_one_cluster(val, cluster_data, ori_vox_zooms, source_affine, targe
     raw_data[raw_data < 0] = 0  # Remove negative interpolation artifacts
 
     # Removing ringing artifacts from spline interpolation.
-    # Keep the component whose centroid is closest to the projected source
-    # centroid, which is more robust than "largest" when resampling to very
-    # coarse voxels (ringing blobs can exceed the true cluster in size).
+    # Compare actual component voxels rather than their centroids: a symmetric
+    # hollow ringing artifact can have the same centroid as the real cluster.
     if interp_order > 1:
         binerized = raw_data > 1e-5
         labeled_sub, n_sub = measure.label(binerized, connectivity=1, return_num=True)
@@ -257,8 +253,8 @@ def _resample_one_cluster(val, cluster_data, ori_vox_zooms, source_affine, targe
             best_label = 1
             best_dist = np.inf
             for lbl in range(1, n_sub + 1):
-                comp_centroid = np.argwhere(labeled_sub == lbl).mean(axis=0)
-                dist = np.linalg.norm(comp_centroid - tgt_centroid)
+                coords = np.argwhere(labeled_sub == lbl)
+                dist = np.min(np.sum((coords - tgt_centroid) ** 2, axis=1))
                 if dist < best_dist:
                     best_dist = dist
                     best_label = lbl
@@ -333,10 +329,10 @@ def resample_cluster_img(cluster_img: nib.Nifti1Image, target_img: nib.Nifti1Ima
     - ``'pred'`` — **Continuous prediction maps** (e.g. posterior probabilities in
       [0, 1]). Applies the smart binary resampling (``input_type='map'``) at
       multiple threshold levels, then reconstructs a continuous map. This
-      guarantees that thresholding the resampled map at any grid-point threshold
-      *T* gives a result very close to what you would get by thresholding the
-      original map at *T* and then applying the smart resampling. The threshold
-      grid is controlled by the ``threshold`` and ``threshold_step`` parameters.
+      approximates thresholding the original map at each grid-point threshold
+      *T* and then applying the smart resampling. Independently resampled masks
+      are not necessarily nested, so exact threshold equivalence is not
+      guaranteed. The grid is controlled by ``threshold`` and ``threshold_step``.
     - ``'anat'`` — **Anatomical / continuous images**. Performs a straightforward
       continuous resampling (``nibabel.processing.resample_from_to``, order 3
       spline). Suitable for anatomical images or any continuous data where

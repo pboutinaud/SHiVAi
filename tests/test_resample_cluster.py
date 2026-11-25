@@ -1,8 +1,41 @@
 """Test bounding-box optimized cluster resampling."""
 import numpy as np
 import nibabel as nib
+import pytest
 import time
+from skimage.measure import label
 from shivai.postprocessing.clusters import resample_cluster_img
+
+
+@pytest.mark.parametrize('radius_squared', [2, 4, 6])
+def test_symmetric_cluster_does_not_select_interpolation_ringing(radius_squared):
+    coords = np.indices((24, 24, 24)) - 12
+    mask = (np.sum(coords ** 2, axis=0) <= radius_squared).astype(np.int16)
+    source = nib.Nifti1Image(mask, np.diag([2., 2., 2., 1.]))
+    target = nib.Nifti1Image(np.zeros((48, 48, 48)), np.eye(4))
+
+    resampled = resample_cluster_img(source, target, n_parallel=1).get_fdata() > 0
+
+    assert resampled[24, 24, 24]
+    assert label(resampled, connectivity=3, return_num=True)[1] == 1
+    assert abs(resampled.sum() - mask.sum() * 8) / (mask.sum() * 8) < 0.2
+
+
+def test_symmetric_clusters_match_between_serial_and_parallel_resampling():
+    coords = np.indices((24, 24, 24))
+    mask = np.zeros((24, 24, 24), dtype=np.int16)
+    for center in ((7, 7, 7), (17, 17, 17)):
+        distance = sum((coords[axis] - center[axis]) ** 2 for axis in range(3))
+        mask[distance <= 4] = 1
+    source = nib.Nifti1Image(mask, np.diag([2., 2., 2., 1.]))
+    target = nib.Nifti1Image(np.zeros((48, 48, 48)), np.eye(4))
+
+    serial = resample_cluster_img(source, target, n_parallel=1).get_fdata() > 0
+    parallel = resample_cluster_img(source, target, n_parallel=2).get_fdata() > 0
+
+    np.testing.assert_array_equal(parallel, serial)
+    assert serial[14, 14, 14] and serial[34, 34, 34]
+    assert label(serial, connectivity=3, return_num=True)[1] == 2
 
 
 def _make_cluster_img(shape, voxel_size, n_clusters=10, seed=42):
@@ -174,11 +207,8 @@ def test_pred_mode_threshold_equivalence():
         if binary_data.max() == 0:
             continue
         binary_img = nib.Nifti1Image(binary_data, pred_img.affine)
-        try:
-            ref_resampled = resample_cluster_img(binary_img, target_img, input_type='map', n_parallel=1)
-            ref_mask = ref_resampled.get_fdata() > 0
-        except ValueError:
-            continue
+        ref_resampled = resample_cluster_img(binary_img, target_img, input_type='map', n_parallel=1)
+        ref_mask = ref_resampled.get_fdata() > 0
         # The masks should be close at grid-point thresholds.
         # Small mismatches are expected because the smart resampling is not
         # perfectly monotonic across threshold levels: cluster topology and
@@ -191,7 +221,7 @@ def test_pred_mode_threshold_equivalence():
             print(f"  T={t_k:.2f}: ref_voxels={total}, mismatch={mismatch} ({mismatch_ratio:.4f})")
             assert mismatch_ratio < 0.05, (
                 f"Threshold equivalence failed at T={t_k:.2f}: "
-                f"mismatch ratio {mismatch_ratio:.4f} > 0.01"
+                f"mismatch ratio {mismatch_ratio:.4f} >= 0.05"
             )
     print("PASSED: Preserve mode threshold equivalence verified")
 
