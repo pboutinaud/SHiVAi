@@ -567,6 +567,8 @@ def parse_LUT(inLUT):  # TODO: tester avec de vraies LUT
 def set_args_and_check(inParser):
 
     args = inParser.parse_args()
+    if args.prev_results is not None and not (args.use_prev_preproc or args.postproc_only):
+        inParser.error('"--prev_results" requires either "--use_prev_preproc" or "--postproc_only".')
     args.in_dir = os.path.abspath(args.in_dir)
     args.out_dir = os.path.abspath(args.out_dir)
 

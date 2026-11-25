@@ -275,6 +275,8 @@ def build_exec_command(runtime, image, mounts, gpu, inner_cmd_parts, out_dir=Non
 def main():
     parser = singParser()
     args = parser.parse_args()
+    if args.prev_results is not None and not (args.use_prev_preproc or args.postproc_only):
+        parser.error('"--prev_results" requires either "--use_prev_preproc" or "--postproc_only".')
 
     with open(args.config, 'r') as file:
         yaml_content = yaml.safe_load(file)

@@ -481,6 +481,8 @@ def generate_main_wf(**kwargs) -> Workflow:
                     wf_preproc = genWorkflow_preproc_synthseg_precomp(**kwargs, wf_name=wf_name)
                 else:
                     wf_preproc = genWorkflow_preproc_synthseg(**kwargs, wf_name=wf_name)
+        elif kwargs['BRAIN_SEG'] == 'fs_precomp':
+            wf_preproc = genWorkflow_preproc_fs(**kwargs, wf_name=wf_name)
         elif kwargs['BRAIN_SEG'] == 'custom' and kwargs['CUSTOM_LUT'] is not None:
             wf_preproc = genWorkflow_preproc_custom_seg(**kwargs, wf_name=wf_name)
         elif kwargs['BRAIN_SEG'] == 'custom' and kwargs['CUSTOM_LUT'] is None:
