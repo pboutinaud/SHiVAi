@@ -3,7 +3,10 @@ FROM tensorflow/tensorflow:2.17.0-gpu AS ants-builder
 WORKDIR /opt
 RUN apt-get update && apt-get install -y --no-install-recommends wget unzip ca-certificates && \
     wget -q https://github.com/ANTsX/ANTs/releases/download/v2.4.3/ants-2.4.3-ubuntu-20.04-X64-gcc.zip && \
-    unzip -q ants-2.4.3-ubuntu-20.04-X64-gcc.zip && \
+    unzip -q ants-2.4.3-ubuntu-20.04-X64-gcc.zip \
+        'ants-2.4.3/bin/antsRegistration' \
+        'ants-2.4.3/bin/antsApplyTransforms' \
+        'ants-2.4.3/lib/*' && \
     rm ants-2.4.3-ubuntu-20.04-X64-gcc.zip && \
     mkdir -p /opt/ants-runtime/bin && \
     cp -a /opt/ants-2.4.3/bin/antsRegistration /opt/ants-runtime/bin/ && \
