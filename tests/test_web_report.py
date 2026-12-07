@@ -222,6 +222,27 @@ def test_cli(tmp_path, capsys):
     assert 'error' in capsys.readouterr().err
 
 
+def test_build_report_link_images(tmp_path, capsys):
+    res = make_results(tmp_path, sid='sub-01')
+    out = tmp_path / 'web'
+    assert cli_main(['--results', str(tmp_path), '--out', str(out), '--link_images']) == 0
+    page = out / 'subjects' / 'sub-01'
+    text = (page / 'data.js').read_text()
+    subject, vols = decode_data_js(page / 'data.js')
+    assert vols == {} and subject['linked'] and subject['has_images']
+    links = json.loads(re.search(r'window\.SHIVA_LINKS = (\{.*?\});', text, re.S).group(1))
+    assert set(links) == {'t1', 'flair', 'swi', 'lab_pvs', 'lab_wmh', 'lab_cmb'}
+    for url in links.values():  # relative links that resolve to the results files
+        assert not url.startswith(('/', 'http')) and (page / url).resolve().is_file()
+    assert (page / links['lab_pvs']).resolve() == (
+        res / 'segmentations' / 'pvs_segmentation' / 'sub-01' / 'labelled_pvs.nii.gz').resolve()
+    assert (out / 'subjects' / 'sub-01' / 'data.js').stat().st_size < 50_000
+    printed = capsys.readouterr().out
+    assert f'--directory "{tmp_path.resolve()}"' in printed and 'web/index.html' in printed
+    with pytest.raises(SystemExit):
+        cli_main(['--results', str(tmp_path), '--out', str(out), '--link_images', '--no_images'])
+
+
 @pytest.mark.skipif(shutil.which('node') is None, reason='node not installed')
 @pytest.mark.parametrize('name', ['subject.js', 'index.js'])
 def test_javascript_syntax(name):

@@ -1,10 +1,13 @@
 /* SHiVAi interactive report: subject page.
  * Data come from data.js (window.SHIVA_SUBJECT, window.SHIVA_VOLUMES); NiiVue from niivue.umd.js.
- * Nothing is fetched: the page works from file:// and never sends images anywhere. */
+ * Nothing is fetched: the page works from file:// and never sends images anywhere.
+ * Exception: a report built with --link_images has relative links (window.SHIVA_LINKS) to the
+ * images in the results folder instead, fetched from the same local server as the page. */
 (function () {
   'use strict';
   const S = window.SHIVA_SUBJECT;
   const VOL = window.SHIVA_VOLUMES || {};
+  const LINKS = window.SHIVA_LINKS || {};
   const NV = window.niivue;
   const $ = (id) => document.getElementById(id);
   const MAX_ROWS = 1000;
@@ -103,9 +106,33 @@
     });
   }
 
+  const hasVolume = (key) => Boolean(VOL[key] || LINKS[key]);
+  const fetching = {};
+
+  function toBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  // --link_images: fetch the file from the results folder once, then use it like an embedded one.
+  async function ensureVolume(key) {
+    if (VOL[key] || !LINKS[key]) return VOL[key] || null;
+    if (!fetching[key]) {
+      fetching[key] = fetch(LINKS[key]).then(async (res) => {
+        if (!res.ok) throw new Error(`${decodeURIComponent(LINKS[key])}: HTTP ${res.status}`);
+        VOL[key] = toBase64(new Uint8Array(await res.arrayBuffer()));
+        return VOL[key];
+      });
+    }
+    return fetching[key];
+  }
+
   async function loadVolume(key, opts) {
-    if (!VOL[key]) return null;
-    return NV.NVImage.loadFromBase64({ base64: VOL[key], name: `${key}.nii.gz`, ...opts });
+    const b64 = await ensureVolume(key);
+    if (!b64) return null;
+    const gz = LINKS[key] ? /\.gz$/i.test(LINKS[key]) : true;
+    return NV.NVImage.loadFromBase64({ base64: b64, name: `${key}.nii${gz ? '.gz' : ''}`, ...opts });
   }
 
   function makeNV(canvas, extra = {}) {
@@ -238,7 +265,7 @@
       : (total ? `No ${name} cluster removed (${total} in other markers)` : 'Tick clusters to remove them after review');
     $('restore-all').hidden = n === 0;
     const save = $('save-clean');
-    save.disabled = !m || !VOL[`lab_${m}`];
+    save.disabled = !m || !hasVolume(`lab_${m}`);
     save.title = save.disabled
       ? 'No label map in this report (built with --no_images)'
       : `Download labelled_${m} without the removed clusters (${name}), as a .nii.gz`;
@@ -485,28 +512,44 @@
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
 
-  // The report's copy of labelled_<marker>: same grid, affine and labels, as int16 or int32.
+  // NIfTI datatype code -> [bytes per voxel, DataView getter, setter]
+  const NIFTI_TYPES = {
+    2: [1, 'getUint8', 'setUint8'], 256: [1, 'getInt8', 'setInt8'],
+    4: [2, 'getInt16', 'setInt16'], 512: [2, 'getUint16', 'setUint16'],
+    8: [4, 'getInt32', 'setInt32'], 768: [4, 'getUint32', 'setUint32'],
+    16: [4, 'getFloat32', 'setFloat32'], 64: [8, 'getFloat64', 'setFloat64'],
+  };
+
+  // labelled_<marker> (the report's int16/int32 copy, or with --link_images the file itself):
+  // same grid, affine, data type and labels, with the removed labels set to 0.
   async function cleanedNifti(m) {
-    const raw = Uint8Array.from(atob(VOL[`lab_${m}`]), (ch) => ch.charCodeAt(0));
-    const nii = await gzipBytes(raw, true);
+    const raw = Uint8Array.from(atob(await ensureVolume(`lab_${m}`)), (ch) => ch.charCodeAt(0));
+    const gz = raw[0] === 0x1f && raw[1] === 0x8b;
+    const nii = gz ? await gzipBytes(raw, true) : raw;
     const dv = new DataView(nii.buffer, nii.byteOffset, nii.byteLength);
     const le = dv.getInt32(0, true) === 348;
+    if (dv.getInt32(0, le) !== 348) throw new Error('not a NIfTI-1 file');
     const nvox = [1, 2, 3].reduce((a, i) => a * Math.max(1, dv.getInt16(40 + 2 * i, le)), 1);
     const datatype = dv.getInt16(70, le);
     const off = Math.round(dv.getFloat32(108, le));
+    const slope = dv.getFloat32(112, le);
+    const inter = dv.getFloat32(116, le);
+    const scaled = Number.isFinite(slope) && slope !== 0 && (slope !== 1 || inter !== 0);
+    if (scaled && inter !== 0) throw new Error('label map with an intensity offset (scl_inter) is not supported');
+    const type = NIFTI_TYPES[datatype];
+    if (!type) throw new Error(`unsupported NIfTI datatype ${datatype}`);
+    const [size, get, set] = type;
     const rem = state.removed[m];
     let n = 0;
-    if (datatype === 4) {        // int16
-      for (let k = 0; k < nvox; k++) { const p = off + 2 * k; if (rem.has(dv.getInt16(p, le))) { dv.setInt16(p, 0, le); n++; } }
-    } else if (datatype === 8) { // int32
-      for (let k = 0; k < nvox; k++) { const p = off + 4 * k; if (rem.has(dv.getInt32(p, le))) { dv.setInt32(p, 0, le); n++; } }
-    } else {
-      throw new Error(`unexpected NIfTI datatype ${datatype}`);
+    for (let k = 0; k < nvox; k++) {
+      const p = off + size * k;
+      const v = dv[get](p, le);
+      if (rem.has(scaled ? Math.round(v * slope) : Math.round(v))) { dv[set](p, 0, le); n++; }
     }
     // descrip (80 bytes at 148): what was done
     const note = `shiva_web_report: removed ${rem.size} cluster(s) after review`.slice(0, 79);
     for (let i = 0; i < 80; i++) nii[148 + i] = i < note.length ? note.charCodeAt(i) : 0;
-    return { bytes: await gzipBytes(nii, false), voxels: n };
+    return { bytes: gz ? await gzipBytes(nii, false) : nii, voxels: n, gz };
   }
 
   function fileStem() {
@@ -518,8 +561,8 @@
     const btn = $('save-clean');
     btn.disabled = true;
     try {
-      const { bytes, voxels } = await cleanedNifti(m);
-      const name = `${fileStem()}_labelled_${m}_cleaned.nii.gz`;
+      const { bytes, voxels, gz } = await cleanedNifti(m);
+      const name = `${fileStem()}_labelled_${m}_cleaned.nii${gz ? '.gz' : ''}`;
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' }));
       const a = document.createElement('a');
       a.href = url; a.download = name;
@@ -548,6 +591,11 @@
     const first = markerKeys.find((m) => S.markers[m].clusters.length) || markerKeys[0];
     if (first) setMarkerTab(first); else renderRows();
     if (!hasImages) return;
+    if (S.linked && location.protocol === 'file:') {
+      throw new Error('this report reads the images from the results folder (built with --link_images), '
+        + 'so it must be opened through a local web server, e.g. python -m http.server --bind 127.0.0.1, '
+        + 'run in a folder that contains both the report and the results');
+    }
     await buildViewers();
     await setSpace(first ? spaceOf(first) : spaces[0]);
     applyOpacity();

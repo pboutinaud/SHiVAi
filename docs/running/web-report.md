@@ -31,6 +31,7 @@ Then open `/myHome/myProject/shiva_web_report/index.html`.
 | `--out` | Folder to write the report to (created if needed; not inside `segmentations` or `shiva_preproc`) |
 | `--sub_names` | Only these subjects, e.g. `sub-01` or `sub-01/ses-01` (default: all) |
 | `--no_images` | Cluster tables only, without images: a much smaller report |
+| `--link_images` | Do not copy the images into the report: the pages read them from the results folder, through a local server (see [Keeping the images on the server](#keeping-the-images-on-the-server)) |
 | `--title` | Title of the index page |
 
 The command only reads the results folder. It needs NumPy, nibabel, SciPy and pandas (installed with
@@ -91,11 +92,42 @@ cleaned maps to keep the review.
 
 The images are stored with the pages, as compressed 8-bit copies for display (labels are stored
 exactly). Expect about 5 to 13 MB per subject, plus 2.2 MB shared by all subjects for the viewer
-([NiiVue](https://github.com/niivue/niivue), BSD-2-Clause, included in SHiVAi). Use `--no_images`
-for a quick look at a large cohort.
+([NiiVue](https://github.com/niivue/niivue), BSD-2-Clause, included in SHiVAi): about 2 GB for 200
+subjects on disk, although a browser only ever loads the subject page you open. Use `--no_images`
+for a quick look at a large cohort, or `--link_images` to read the images from the results folder
+instead of copying them.
 
 The report contains the participants' images and subject IDs: store and share it as you would the
 data.
+
+## Keeping the images on the server
+
+With `--link_images`, the report holds no images: each subject page reads the preprocessed images
+and cluster maps from the `results` folder when it is opened. The report itself is then small
+(about 2.5 MB, the viewer, whatever the number of subjects), and copying it copies no images. It
+still contains the subject IDs and cluster tables.
+
+Such a report cannot be opened by double-clicking `index.html`: the browser has to get it from a
+local web server that can see both the report and the results. Put the report next to the results,
+for example in the run folder, and serve that folder on the computer that holds the data:
+
+```bash
+shiva_web_report --results /data/myProject/shiva_results/results \
+    --out /data/myProject/shiva_results/web_report --link_images
+python -m http.server 8000 --bind 127.0.0.1 --directory /data/myProject/shiva_results
+```
+
+and open `http://127.0.0.1:8000/web_report/index.html` (the command prints the exact lines). To view
+it from your own computer, open an SSH tunnel to the server and use the same address:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 me@dataserver
+```
+
+Keep `--bind 127.0.0.1`: `http.server` has no login, and without it anyone on the network could read
+every file under the served folder. The images still travel to the browser that views them (and may
+stay in its cache), so this keeps the data from being copied in bulk, not from being seen by the
+people who can open the report. **Save cleaned** saves to the computer running the browser.
 
 If a browser refuses to show the images from a file (some browsers restrict pages opened from
 disk), serve the folder locally instead and open the address it prints:
