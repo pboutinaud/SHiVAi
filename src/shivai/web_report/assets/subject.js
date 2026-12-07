@@ -21,9 +21,28 @@
     viewers: {},          // image key -> {nv, markerIdx}
     zoom: null,           // {nv, space, bgIdx, markerIdx, orig}
     rows: [],             // rows shown in the table
+    removed: {},          // marker -> Set of cluster labels removed after review
   };
 
   const markerKeys = Object.keys(S.markers);
+
+  // ---------- review: removed clusters, remembered in this browser only ----------
+  const STORE_KEY = `shiva_web_report:${S.results || ''}:${S.subject_id}:removed`;
+  markerKeys.forEach((m) => { state.removed[m] = new Set(); });
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    Object.entries(saved).forEach(([m, labels]) => {
+      if (state.removed[m]) labels.forEach((l) => state.removed[m].add(l));
+    });
+  } catch (err) { /* storage unavailable: start with nothing removed */ }
+  function storeRemoved() {
+    const out = {};
+    markerKeys.forEach((m) => { if (state.removed[m].size) out[m] = [...state.removed[m]].sort((a, b) => a - b); });
+    try {
+      if (Object.keys(out).length) localStorage.setItem(STORE_KEY, JSON.stringify(out));
+      else localStorage.removeItem(STORE_KEY);
+    } catch (err) { /* not persisted */ }
+  }
   const spaceOf = (m) => S.markers[m].space;
   const fmt = (v, d = 1) => (v === undefined || v === null || v === '') ? '' : Number(v).toFixed(d);
   const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -124,14 +143,15 @@
         const bg = await loadVolume(key, { colormap: 'gray' });
         nv.addVolume(bg);
         const markerIdx = {};
+        const orig = {};
         for (const m of S.spaces[sp].markers) {
           const lab = await loadVolume(`lab_${m}`, { colormap: `shiva_${m}`, cal_min: 0, cal_max: 1, trustCalMinMax: true, opacity: state.opacity });
-          if (lab) { nv.addVolume(lab); markerIdx[m] = nv.volumes.length - 1; }
+          if (lab) { nv.addVolume(lab); markerIdx[m] = nv.volumes.length - 1; orig[m] = lab.img.slice(); }
         }
         nv.setInterpolation(true);
         nv.setCustomLayout(MAIN_LAYOUT);
         nv.onLocationChange = (loc) => onLocation(sp, key, loc);
-        state.viewers[key] = { nv, markerIdx, space: sp, box };
+        state.viewers[key] = { nv, markerIdx, orig, space: sp, box };
       }
       // keep panels of the same space in step (crosshair, zoom, pan)
       const group = Object.values(state.viewers).filter((v) => v.space === sp).map((v) => v.nv);
@@ -183,6 +203,47 @@
     z.nv.updateGLVolume();
   }
   $('zoom-bg').addEventListener('change', (e) => zoomBackground(e.target.value));
+
+  // Hide removed clusters in the main viewers (the zoom keeps showing the selected one, in yellow)
+  function applyRemoval(m) {
+    if (!hasImages) return;
+    const rem = state.removed[m];
+    Object.values(state.viewers).forEach((v) => {
+      const i = v.markerIdx[m];
+      if (i === undefined) return;
+      const img = v.nv.volumes[i].img;
+      const orig = v.orig[m];
+      for (let k = 0; k < orig.length; k++) img[k] = rem.has(orig[k]) ? 0 : orig[k];
+      v.nv.updateGLVolume();
+    });
+    const z = state.zoom;
+    if (z && z.marker === m && z.row) updateZoom(m, z.row);
+  }
+
+  function setRemoved(m, label, removed) {
+    if (removed) state.removed[m].add(label); else state.removed[m].delete(label);
+    storeRemoved();
+    applyRemoval(m);
+    renderRows();
+    updateReviewBar();
+  }
+
+  function updateReviewBar() {
+    const m = state.marker;
+    const n = m ? state.removed[m].size : 0;
+    const total = markerKeys.reduce((a, k) => a + state.removed[k].size, 0);
+    const name = m ? S.markers[m].name : '';
+    $('rm-count').textContent = n
+      ? `${n} ${name} cluster${n === 1 ? '' : 's'} removed` + (total > n ? ` (${total} in all markers)` : '')
+      : (total ? `No ${name} cluster removed (${total} in other markers)` : 'Tick clusters to remove them after review');
+    $('restore-all').hidden = n === 0;
+    const save = $('save-clean');
+    save.disabled = !m || !VOL[`lab_${m}`];
+    save.title = save.disabled
+      ? 'No label map in this report (built with --no_images)'
+      : `Download labelled_${m} without the removed clusters (${name}), as a .nii.gz`;
+    $('save-label').textContent = m ? `Save cleaned ${name}` : 'Save cleaned';
+  }
 
   function applyOpacity() {
     Object.values(state.viewers).forEach(({ nv, markerIdx }) => {
@@ -264,9 +325,10 @@
         const orig = z.orig[m];
         const img = vol.img;
         const lab = row.label;
+        const rem = state.removed[m];
         for (let k = 0; k < orig.length; k++) {
           const o = orig[k];
-          img[k] = o === 0 ? 0 : (o === lab ? 2 : 1);
+          img[k] = o === 0 ? 0 : (o === lab ? 2 : (rem.has(o) ? 0 : 1));
         }
         vol.cal_min = 0; vol.cal_max = 2;
         vol.opacity = state.visible[m] ? state.opacity : 0;
@@ -275,6 +337,7 @@
       }
     });
     z.marker = marker;
+    z.row = row;
     const ref = S.markers[marker].ref;
     const bgKey = z.bgIdx[ref] !== undefined ? ref : Object.keys(z.bgIdx)[0];
     $('zoom-bg').value = bgKey;
@@ -323,11 +386,12 @@
     sel.disabled = regions.length === 0;
     document.querySelector('.clusters').style.setProperty('--mc', S.markers[m].color);
     if (render) renderRows();
+    updateReviewBar();
   }
 
   function renderRows() {
     const m = state.marker;
-    if (!m) { $('cluster-rows').innerHTML = '<tr class="more"><td colspan="4">No clusters were segmented for this subject.</td></tr>'; return; }
+    if (!m) { $('cluster-rows').innerHTML = '<tr class="more"><td colspan="5">No clusters were segmented for this subject.</td></tr>'; return; }
     const all = S.markers[m].clusters;
     const region = $('f-region').value;
     const minVol = parseFloat($('f-minvol').value) || 0;
@@ -344,23 +408,33 @@
     $('f-count').textContent = `${rows.length} of ${all.length} cluster${all.length === 1 ? '' : 's'}`;
     const sel = state.selected && state.selected.marker === m ? state.selected.label : null;
     const shown = rows.slice(0, MAX_ROWS);
-    let out = shown.map((c) => `<tr data-label="${c.label}"${c.label === sel ? ' class="selected"' : ''}>`
+    const rem = state.removed[m];
+    let out = shown.map((c) => {
+      const cls = [c.label === sel ? 'selected' : '', rem.has(c.label) ? 'removed' : ''].join(' ').trim();
+      return `<tr data-label="${c.label}"${cls ? ` class="${cls}"` : ''}>`
+      + `<td class="rm"><input type="checkbox" data-rm="${c.label}"${rem.has(c.label) ? ' checked' : ''} aria-label="Remove cluster ${c.label}" title="Remove this cluster from the cleaned map"></td>`
       + `<td class="num">${c.label}</td><td class="num">${fmt(c.volume_mm3)}</td>`
       + `<td class="region" title="${escapeHtml(c.region)}">${escapeHtml(c.region)}</td>`
-      + `<td class="num">${c.peak_mm.map((v) => v.toFixed(0)).join(', ')}</td></tr>`).join('');
-    if (rows.length > MAX_ROWS) out += `<tr class="more"><td colspan="4">${rows.length - MAX_ROWS} more: raise the minimum volume or pick a region.</td></tr>`;
-    if (!rows.length) out = '<tr class="more"><td colspan="4">No clusters match.</td></tr>';
+      + `<td class="num">${c.peak_mm.map((v) => v.toFixed(0)).join(', ')}</td></tr>`;
+    }).join('');
+    if (rows.length > MAX_ROWS) out += `<tr class="more"><td colspan="5">${rows.length - MAX_ROWS} more: raise the minimum volume or pick a region.</td></tr>`;
+    if (!rows.length) out = '<tr class="more"><td colspan="5">No clusters match.</td></tr>';
     $('cluster-rows').innerHTML = out;
-    document.querySelectorAll('.clusters th').forEach((th) => {
+    document.querySelectorAll('.clusters th[data-key]').forEach((th) => {
       th.setAttribute('aria-sort', th.dataset.key === k ? (dir > 0 ? 'ascending' : 'descending') : 'none');
     });
   }
 
+  $('cluster-rows').addEventListener('change', (e) => {
+    const box = e.target.closest('input[data-rm]');
+    if (box) setRemoved(state.marker, parseInt(box.dataset.rm, 10), box.checked);
+  });
   $('cluster-rows').addEventListener('click', (e) => {
+    if (e.target.closest('input[data-rm], td.rm')) return; // the checkbox does not move the viewers
     const tr = e.target.closest('tr[data-label]');
     if (tr) selectCluster(state.marker, parseInt(tr.dataset.label, 10), { scroll: false });
   });
-  document.querySelectorAll('.clusters th').forEach((th) => th.addEventListener('click', () => {
+  document.querySelectorAll('.clusters th[data-key]').forEach((th) => th.addEventListener('click', () => {
     const k = th.dataset.key;
     if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = (k === 'region' || k === 'label' ? 1 : -1); }
     renderRows();
@@ -368,6 +442,12 @@
   $('f-region').addEventListener('change', renderRows);
   $('f-minvol').addEventListener('input', renderRows);
   $('table-wrap').addEventListener('keydown', (e) => {
+    if ((e.key === 'x' || e.key === 'Delete') && state.selected && state.selected.marker === state.marker) {
+      e.preventDefault();
+      const { marker, label } = state.selected;
+      setRemoved(marker, label, !state.removed[marker].has(label));
+      return;
+    }
     if (!['ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key) || !state.rows.length) return;
     e.preventDefault();
     const cur = state.selected && state.selected.marker === state.marker
@@ -399,6 +479,70 @@
     Object.values(state.viewers).forEach((v) => { v.nv.scene.pan2Dxyzmm = [0, 0, 0, 1]; v.nv.drawScene(); });
   });
 
+  // ---------- save the cleaned label map ----------
+  async function gzipBytes(bytes, decompress) {
+    const stream = new Blob([bytes]).stream().pipeThrough(decompress ? new DecompressionStream('gzip') : new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  // The report's copy of labelled_<marker>: same grid, affine and labels, as int16 or int32.
+  async function cleanedNifti(m) {
+    const raw = Uint8Array.from(atob(VOL[`lab_${m}`]), (ch) => ch.charCodeAt(0));
+    const nii = await gzipBytes(raw, true);
+    const dv = new DataView(nii.buffer, nii.byteOffset, nii.byteLength);
+    const le = dv.getInt32(0, true) === 348;
+    const nvox = [1, 2, 3].reduce((a, i) => a * Math.max(1, dv.getInt16(40 + 2 * i, le)), 1);
+    const datatype = dv.getInt16(70, le);
+    const off = Math.round(dv.getFloat32(108, le));
+    const rem = state.removed[m];
+    let n = 0;
+    if (datatype === 4) {        // int16
+      for (let k = 0; k < nvox; k++) { const p = off + 2 * k; if (rem.has(dv.getInt16(p, le))) { dv.setInt16(p, 0, le); n++; } }
+    } else if (datatype === 8) { // int32
+      for (let k = 0; k < nvox; k++) { const p = off + 4 * k; if (rem.has(dv.getInt32(p, le))) { dv.setInt32(p, 0, le); n++; } }
+    } else {
+      throw new Error(`unexpected NIfTI datatype ${datatype}`);
+    }
+    // descrip (80 bytes at 148): what was done
+    const note = `shiva_web_report: removed ${rem.size} cluster(s) after review`.slice(0, 79);
+    for (let i = 0; i < 80; i++) nii[148 + i] = i < note.length ? note.charCodeAt(i) : 0;
+    return { bytes: await gzipBytes(nii, false), voxels: n };
+  }
+
+  function fileStem() {
+    return S.subject_id.replace(/[^A-Za-z0-9._-]+/g, '_');
+  }
+
+  $('save-clean').addEventListener('click', async () => {
+    const m = state.marker;
+    const btn = $('save-clean');
+    btn.disabled = true;
+    try {
+      const { bytes, voxels } = await cleanedNifti(m);
+      const name = `${fileStem()}_labelled_${m}_cleaned.nii.gz`;
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/gzip' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      $('rm-count').textContent = `Saved ${name} (${state.removed[m].size} clusters, ${voxels} voxels removed)`;
+    } catch (err) {
+      console.error(err);
+      $('rm-count').textContent = `Could not save: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('restore-all').addEventListener('click', () => {
+    const m = state.marker;
+    state.removed[m].clear();
+    storeRemoved();
+    applyRemoval(m);
+    renderRows();
+    updateReviewBar();
+  });
+  window.SHIVA_REPORT_API = { cleanedNifti, setRemoved }; // for tests
+
   // ---------- start ----------
   async function start() {
     const first = markerKeys.find((m) => S.markers[m].clusters.length) || markerKeys[0];
@@ -407,6 +551,7 @@
     await buildViewers();
     await setSpace(first ? spaceOf(first) : spaces[0]);
     applyOpacity();
+    markerKeys.forEach((m) => { if (state.removed[m].size) applyRemoval(m); });
     if (first && S.markers[first].clusters.length) selectCluster(first, S.markers[first].clusters[0].label);
     window.SHIVA_REPORT_STATE = state; // for debugging and tests
   }

@@ -44,6 +44,7 @@
     <div class="table-wrap" id="table-wrap" tabindex="0" aria-label="Clusters (use up and down arrows)">
       <table class="clusters">
         <thead><tr>
+          <th class="rm" title="Tick to remove a cluster after review (x or Delete toggles the selected one)">Remove</th>
           <th data-key="label" class="num" title="Cluster label in the labelled map">#</th>
           <th data-key="volume_mm3" class="num">Volume (mm³)</th>
           <th data-key="region">Region</th>
@@ -51,6 +52,14 @@
         </tr></thead>
         <tbody id="cluster-rows"></tbody>
       </table>
+    </div>
+    <div class="review-bar">
+      <span id="rm-count" class="muted"></span>
+      <button id="restore-all" class="pill" type="button" hidden>Restore all</button>
+      <button id="save-clean" class="save" type="button">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span id="save-label">Save cleaned</span>
+      </button>
     </div>
   </aside>
 </main>

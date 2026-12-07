@@ -71,6 +71,22 @@ so they match the "Whole brain" rows of the `*_stats.csv` files.
   clusters with the ↑ and ↓ keys. The zoomed view highlights the selected cluster in yellow, on the
   FLAIR for WMH and lacunes, on the T1 for PVS and on the SWI for CMB (the menu above it changes this).
 
+## Reviewing and removing clusters
+
+If a cluster is a false positive, tick its box in the **Remove** column (or select it and press `x`
+or `Delete`). It disappears from the overlays and is struck through in the list; untick it, or use
+**Restore all**, to bring it back. The count of removed clusters is shown below the list.
+
+**Save cleaned** (bottom right) downloads the cluster map of the current marker without the removed
+clusters, as `<subject>_labelled_<marker>_cleaned.nii.gz`. It has the same grid, affine and labels
+as `labelled_<marker>.nii.gz` (the removed labels are set to 0; the other labels keep their number),
+so it can replace it in later analyses. The file is made in the browser: nothing is written to the
+results folder.
+
+Removals are remembered by the browser for that report and subject (they survive a page reload), but
+not in the report files: another computer or browser shows the report as it was built. Save the
+cleaned maps to keep the review.
+
 ## Size and sharing
 
 The images are stored with the pages, as compressed 8-bit copies for display (labels are stored

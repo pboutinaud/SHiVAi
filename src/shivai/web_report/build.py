@@ -87,7 +87,8 @@ def _rel(path: Optional[Path], start: Path) -> Optional[str]:
     return Path(os.path.relpath(path, start)).as_posix()
 
 
-def build_subject(subj: SubjectFiles, out_dir: Path, with_images: bool = True) -> dict:
+def build_subject(subj: SubjectFiles, out_dir: Path, with_images: bool = True,
+                  results: Optional[Path] = None) -> dict:
     """Write one subject page and return its summary for the index."""
     page_dir = out_dir / 'subjects' / subj.safe_id
     page_dir.mkdir(parents=True, exist_ok=True)
@@ -128,6 +129,7 @@ def build_subject(subj: SubjectFiles, out_dir: Path, with_images: bool = True) -
 
     data = {
         'subject_id': subj.subject_id,
+        'results': str(results) if results else '',
         'spaces': spaces,
         'image_names': {k: IMAGE_NAMES[k] for k in IMAGE_NAMES if k in subj.images},
         'markers': markers,
@@ -174,7 +176,7 @@ def build_report(results: Path, out_dir: Path, subjects: Optional[Iterable[str]]
     entries: List[dict] = []
     for n, subj in enumerate(found, 1):
         log(f'[{n}/{len(found)}] {subj.subject_id}')
-        entries.append(build_subject(subj, out_dir, with_images=with_images))
+        entries.append(build_subject(subj, out_dir, with_images=with_images, results=results))
 
     present = [m for m in MARKER_INFO if any(m in e['markers'] for e in entries)]
     index_data = {

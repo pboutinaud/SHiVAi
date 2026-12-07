@@ -106,3 +106,13 @@ tbody tr:hover { background: var(--row-hover); }
   .panel { border-left: 0; border-top: 1px solid var(--border); }
   .table-wrap { max-height: 60vh; }
 }
+
+/* Review: remove clusters, save the cleaned map */
+.clusters th.rm, .clusters td.rm { width: 1%; text-align: center; padding-left: 10px; padding-right: 4px; cursor: default; }
+.clusters td.rm input { cursor: pointer; }
+.clusters tr.removed td:not(.rm) { text-decoration: line-through; color: var(--muted); }
+.review-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.review-bar #rm-count { flex: 1; font-size: 12px; min-width: 0; }
+.review-bar .save { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--accent-text);
+  border: 0; border-radius: 6px; padding: 5px 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.review-bar .save:disabled { opacity: .45; cursor: not-allowed; }
