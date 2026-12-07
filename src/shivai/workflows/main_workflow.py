@@ -249,11 +249,13 @@ def _connect_prediction(main_wf, subject_iterator, joiners, segmentation_wf, **k
         seg_getters[pred] = Node(Function(input_names=['sub_id', 'files_dict'],
                                           output_names=['segmentation'],
                                           function=dict_to_res),
-                                 name=f'seg_getter_{lpred}')
+                                 name=f'seg_getter_{lpred}',
+                                 run_without_submitting=True)
         seg_getters[pred + '_foldwise'] = Node(Function(input_names=['sub_id', 'files_dict'],
                                                         output_names=['prediction_foldwise'],
                                                         function=dict_to_res),
-                                               name=f'seg_getter_{lpred}_foldwise')
+                                               name=f'seg_getter_{lpred}_foldwise',
+                                               run_without_submitting=True)
         main_wf.connect(segmentation_wf, f'predict_{lpred}.segmentations', seg_getters[pred], 'files_dict')
         main_wf.connect(segmentation_wf, f'predict_{lpred}.prediction_foldwise', seg_getters[pred + '_foldwise'], 'files_dict')
         main_wf.connect(subject_iterator, 'subject_id', seg_getters[pred], 'sub_id')
