@@ -188,6 +188,11 @@
     Object.values(state.viewers).forEach(({ nv, markerIdx }) => {
       Object.entries(markerIdx).forEach(([m, i]) => nv.setOpacity(i, state.visible[m] ? state.opacity : 0));
     });
+    // the zoomed view shows only the selected cluster's marker, with the same opacity and toggle
+    const z = state.zoom;
+    if (z && z.marker && z.markerIdx[z.marker] !== undefined) {
+      z.nv.setOpacity(z.markerIdx[z.marker], state.visible[z.marker] ? state.opacity : 0);
+    }
   }
 
   function setSpace(sp) {
@@ -246,11 +251,13 @@
           const o = orig[k];
           img[k] = o === 0 ? 0 : (o === lab ? 2 : 1);
         }
-        vol.cal_min = 0; vol.cal_max = 2; vol.opacity = 1;
+        vol.cal_min = 0; vol.cal_max = 2;
+        vol.opacity = state.visible[m] ? state.opacity : 0;
       } else {
         vol.opacity = 0;
       }
     });
+    z.marker = marker;
     const ref = S.markers[marker].ref;
     const bgKey = z.bgIdx[ref] !== undefined ? ref : Object.keys(z.bgIdx)[0];
     $('zoom-bg').value = bgKey;

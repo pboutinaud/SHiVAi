@@ -65,6 +65,7 @@ so they match the "Whole brain" rows of the `*_stats.csv` files.
 - Click in an image to move the crosshair in all panels; scroll to change slice; right-drag to change
   the contrast. **Reset view** undoes zoom and pan.
 - Tick or untick a marker in the top bar to show or hide its overlay; the slider sets the opacity.
+  Both apply to the zoomed view too.
   **Radiological** shows the left hemisphere on the right of the screen.
 - In the cluster list, filter by region or minimum volume, sort by any column, and move through the
   clusters with the ↑ and ↓ keys. The zoomed view highlights the selected cluster in yellow, on the
