@@ -87,7 +87,7 @@ def predict_parser():
         '--batch_size',
         default=20,
         type=int,
-        help='Number of images to load in the RAM at the same time(upstream of the GPU)'
+        help='Number of images to load in RAM at the same time; inference runs one image at a time'
     )
 
     parser.add_argument(
@@ -256,19 +256,17 @@ def main():
                 if img2_files is not None:
                     inIm = nib.load(img2_files[sub_list.index(sub)])
                     input_images[j, ..., 1] = inIm.get_fdata(dtype=np.float32)
-            if savedModel:
-                expected_dtype = infer.structured_input_signature[1][input_name].dtype
-                result = infer(**{input_name: tf.constant(input_images, dtype=expected_dtype)})
-                output_names = list(result.keys())
-                predictions = result[output_names[0]].numpy()
-            else:
-                predictions = model.predict(
-                    input_images,
-                    batch_size=1
-                )
-            # Save temp results for the current fold model
             for j, sub in enumerate(sub_list[curr_slice]):
-                sub_pred = predictions[j].squeeze()
+                image = input_images[j:j+1]
+                if savedModel:
+                    expected_dtype = infer.structured_input_signature[1][input_name].dtype
+                    result = infer(**{input_name: tf.constant(image, dtype=expected_dtype)})
+                    output_names = list(result.keys())
+                    sub_pred = result[output_names[0]].numpy()[0].squeeze()
+                    del result
+                else:
+                    sub_pred = model.predict(image, batch_size=1)[0].squeeze()
+                # Save temp results for the current fold model
                 sub_pred[sub_pred < 0.001] = 0  # Threshold to remove near-zero voxels
                 if target == "MOD":
                     # Reusing tmp_files to directly store the predicted class here
