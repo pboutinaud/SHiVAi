@@ -1,0 +1,88 @@
+# Interactive web report
+
+`shiva_web_report` turns a SHiVAi `results` folder into a set of web pages for reviewing the
+segmentations, subject by subject:
+
+- an **index page** listing every subject, with the number and total volume of the clusters of each
+  marker, the preprocessing QC flag and a link to the PDF report;
+- a **subject page** with synchronised T1 and FLAIR viewers (a large axial slice, with coronal and
+  sagittal slices below) and switchable PVS, WMH, lacune and CMB overlays;
+- next to the viewers, the **list of clusters** of each marker, with volume, brain region and
+  position. Selecting a cluster moves the viewers to it and shows a zoomed view of it; clicking a
+  cluster in the images selects it in the list.
+
+The report runs from the files alone: open `index.html` in a browser, by double-clicking it or from
+a file manager. It needs no server and no internet connection, and no image leaves your computer.
+
+## Run
+
+After a SHiVAi run (or on any earlier `results` folder):
+
+```bash
+shiva_web_report --results /myHome/myProject/shiva_results/results \
+    --out /myHome/myProject/shiva_web_report
+```
+
+Then open `/myHome/myProject/shiva_web_report/index.html`.
+
+| Option | Meaning |
+| --- | --- |
+| `--results` | The `results` folder of a SHiVAi run, or the `--out` folder that contains it |
+| `--out` | Folder to write the report to (created if needed; not inside `segmentations` or `shiva_preproc`) |
+| `--sub_names` | Only these subjects, e.g. `sub-01` or `sub-01/ses-01` (default: all) |
+| `--no_images` | Cluster tables only, without images: a much smaller report |
+| `--title` | Title of the index page |
+
+The command only reads the results folder. It needs NumPy, nibabel, SciPy and pandas (installed with
+SHiVAi), but not TensorFlow, ANTs or a container, so it can be run on a laptop on a copy of the results.
+
+## What it shows
+
+| Marker | Cluster map used | Shown on |
+| --- | --- | --- |
+| PVS | `segmentations/pvs_segmentation/<subject>/labelled_pvs.nii.gz` | T1 and FLAIR (T1 crop) |
+| WMH | `segmentations/wmh_segmentation/<subject>/labelled_wmh.nii.gz` | T1 and FLAIR (T1 crop) |
+| Lacunes | `segmentations/lac_segmentation/<subject>/labelled_lac.nii.gz` | T1 and FLAIR (T1 crop) |
+| CMB | `segmentations/cmb_segmentation_<swi>-space/<subject>/labelled_cmb.nii.gz` | SWI (SWI crop) |
+
+The images are the preprocessed ones in `shiva_preproc` (1 mm, cropped, intensity-normalised): the
+space in which the models segmented. CMB are segmented in the SWI crop, so they are shown on the SWI;
+selecting a microbleed switches the page to it (**T1 crop** / **SWI crop** buttons).
+
+For each cluster the list gives:
+
+- **#**: the cluster's label in the labelled map, as in the `*_census.csv` files;
+- **Volume** in mm³ and **Region**, read from the census file (the region is empty without a
+  parcellation, e.g. with `--brain_seg shiva`);
+- **x, y, z**: a voxel of the cluster near its centre, in scanner millimetres. For a curved cluster,
+  such as a periventricular WMH, the centre of mass can fall outside it; this voxel cannot.
+
+The counts and volumes on the index page are whole-brain values computed from the labelled maps,
+so they match the "Whole brain" rows of the `*_stats.csv` files.
+
+## Using the subject page
+
+- Click in an image to move the crosshair in all panels; scroll to change slice; right-drag to change
+  the contrast. **Reset view** undoes zoom and pan.
+- Tick or untick a marker in the top bar to show or hide its overlay; the slider sets the opacity.
+  **Radiological** shows the left hemisphere on the right of the screen.
+- In the cluster list, filter by region or minimum volume, sort by any column, and move through the
+  clusters with the ↑ and ↓ keys. The zoomed view highlights the selected cluster in yellow, on the
+  FLAIR for WMH and lacunes, on the T1 for PVS and on the SWI for CMB (the menu above it changes this).
+
+## Size and sharing
+
+The images are stored with the pages, as compressed 8-bit copies for display (labels are stored
+exactly). Expect about 5 to 13 MB per subject, plus 2.2 MB shared by all subjects for the viewer
+([NiiVue](https://github.com/niivue/niivue), BSD-2-Clause, included in SHiVAi). Use `--no_images`
+for a quick look at a large cohort.
+
+The report contains the participants' images and subject IDs: store and share it as you would the
+data.
+
+If a browser refuses to show the images from a file (some browsers restrict pages opened from
+disk), serve the folder locally instead and open the address it prints:
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory /myHome/myProject/shiva_web_report
+```

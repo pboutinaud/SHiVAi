@@ -2,6 +2,12 @@
 
 All notable changes to the SHiVAi project will be documented in this file.
 
+## [Unreleased]
+
+**Added:**
+
+- `shiva_web_report` CLI: an interactive HTML report of a results folder (subject index; synced T1/FLAIR/SWI viewers with marker overlays; per-marker cluster lists with volume, region and position that move the viewers to the selected cluster and show it zoomed). Static files that open from disk, with the NiiVue viewer bundled; no server or network access
+
 ## [v0.6.4] - 2026-11-17
 
 **Added:**

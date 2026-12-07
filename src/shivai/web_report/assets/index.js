@@ -1,0 +1,69 @@
+/* SHiVAi interactive report: index of subjects (data embedded in index.html as window.SHIVA_INDEX). */
+(function () {
+  'use strict';
+  const D = window.SHIVA_INDEX;
+  const $ = (id) => document.getElementById(id);
+  const markers = Object.keys(D.markers);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let sortKey = 'subject_id';
+  let sortDir = 1;
+
+  $('meta').textContent = `${D.subjects.length} subject${D.subjects.length === 1 ? '' : 's'} · generated ${D.generated.replace('T', ' ')} · from ${D.results}`;
+
+  const cols = [{ key: 'subject_id', label: 'Subject' }, { key: 'images', label: 'Images' }];
+  markers.forEach((m) => {
+    cols.push({ key: `${m}.n_clusters`, label: 'n', num: true, marker: m });
+    cols.push({ key: `${m}.total_mm3`, label: 'mm³', num: true, marker: m });
+  });
+  cols.push({ key: 'failed_qc', label: 'QC' }, { key: 'pdf', label: 'PDF' });
+
+  const groupRow = '<tr><th colspan="2"></th>'
+    + markers.map((m) => `<th class="group" colspan="2" style="--gc:${D.markers[m].color}" title="${esc(D.markers[m].long)}">${esc(D.markers[m].name)}</th>`).join('')
+    + '<th colspan="2"></th></tr>';
+  $('subject-head').innerHTML = groupRow + '<tr>' + cols.map((c) => `<th data-key="${c.key}"${c.num ? ' class="num"' : ''}>${c.label}</th>`).join('') + '</tr>';
+
+  function value(s, key) {
+    if (key.includes('.')) {
+      const [m, k] = key.split('.');
+      return s.markers[m] ? s.markers[m][k] : -1;
+    }
+    if (key === 'images') return s.images.join(' ');
+    if (key === 'failed_qc') return s.failed_qc.length;
+    if (key === 'pdf') return s.pdf_report ? 1 : 0;
+    return s[key];
+  }
+
+  function render() {
+    const q = $('search').value.trim().toLowerCase();
+    const onlyQc = $('only-qc').checked;
+    const rows = D.subjects.filter((s) => (!q || s.subject_id.toLowerCase().includes(q)) && (!onlyQc || s.failed_qc.length));
+    rows.sort((a, b) => {
+      const x = value(a, sortKey); const y = value(b, sortKey);
+      return typeof x === 'string' ? sortDir * x.localeCompare(y, undefined, { numeric: true }) : sortDir * (x - y);
+    });
+    $('count').textContent = `${rows.length} shown`;
+    $('subject-rows').innerHTML = rows.map((s) => {
+      const cells = [`<td><a href="${esc(s.href)}">${esc(s.subject_id)}</a></td>`,
+        `<td>${s.images.map((k) => k.toUpperCase()).join(', ')}</td>`];
+      markers.forEach((m) => {
+        const r = s.markers[m];
+        cells.push(r ? `<td class="num">${r.n_clusters}</td><td class="num">${r.total_mm3.toFixed(1)}</td>` : '<td class="num muted">–</td><td class="num muted">–</td>');
+      });
+      cells.push(s.failed_qc.length ? `<td><span class="badge warn" title="${esc(s.failed_qc.join(', '))}">Failed</span></td>` : '<td class="muted">OK</td>');
+      cells.push(s.pdf_report ? `<td><a href="${esc(s.pdf_report)}" target="_blank" rel="noopener">PDF</a></td>` : '<td class="muted">–</td>');
+      return `<tr>${cells.join('')}</tr>`;
+    }).join('');
+    document.querySelectorAll('#subject-head th[data-key]').forEach((th) => {
+      th.setAttribute('aria-sort', th.dataset.key === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+  }
+
+  document.querySelectorAll('#subject-head th[data-key]').forEach((th) => th.addEventListener('click', () => {
+    const k = th.dataset.key;
+    if (k === sortKey) sortDir *= -1; else { sortKey = k; sortDir = th.classList.contains('num') ? -1 : 1; }
+    render();
+  }));
+  $('search').addEventListener('input', render);
+  $('only-qc').addEventListener('change', render);
+  render();
+})();
