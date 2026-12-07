@@ -213,10 +213,28 @@
     return { centre: [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2), fov: Math.max(...[0, 1, 2].map((i) => hi[i] - lo[i])) };
   }
 
-  function moveTo(nv, mm) {
-    const frac = nv.mm2frac(mm);
+  // NiiVue places the crosshair in its RAS-reoriented voxel grid and draws the slices of that grid.
+  // Going through millimetres (mm2frac) can round to a neighbouring voxel when the affine is oblique,
+  // so a thin cluster can vanish from one plane. Convert the cluster's file voxel to that grid instead,
+  // using the volume's own native-to-RAS mapping (img2RASstep: +/- the native stride of each axis).
+  function voxToFrac(nv, vox) {
+    const vol = nv.volumes[0];
+    const d = vol.hdr.dims;
+    const strides = [1, d[1], d[1] * d[2]];
+    const ras = [0, 1, 2].map((j) => {
+      const step = vol.img2RASstep[j];
+      const a = strides.indexOf(Math.abs(step));
+      return step > 0 ? vox[a] : d[a + 1] - 1 - vox[a];
+    });
+    return vol.convertVox2Frac(ras);
+  }
+
+  // Move the crosshair to a cluster voxel; returns its position in display millimetres.
+  function moveTo(nv, vox) {
+    const frac = voxToFrac(nv, vox);
     nv.scene.crosshairPos = [frac[0], frac[1], frac[2]];
     nv.drawScene();
+    return Array.from(nv.frac2mm(nv.scene.crosshairPos)).slice(0, 3);
   }
 
   // ---------- selection ----------
@@ -233,8 +251,7 @@
     if (!hasImages) return;
     const sp = spaceOf(marker);
     if (state.space !== sp) await setSpace(sp);
-    const mm = row.peak_mm;
-    if (!fromViewer) Object.values(state.viewers).forEach((v) => { if (v.space === sp) moveTo(v.nv, mm); });
+    if (!fromViewer) Object.values(state.viewers).forEach((v) => { if (v.space === sp) moveTo(v.nv, row.peak_vox); });
     updateZoom(marker, row);
   }
 
@@ -265,9 +282,9 @@
     const ext = Math.max(...row.extent_mm, 1);
     const { centre: c, fov } = extents(z.nv);
     const zoom = Math.min(8, Math.max(1.5, fov / Math.max(28, 3 * ext)));
-    const mm = row.peak_mm;
+    const mm = moveTo(z.nv, row.peak_vox);
     z.nv.scene.pan2Dxyzmm = [c[0] - zoom * mm[0], c[1] - zoom * mm[1], c[2] - zoom * mm[2], zoom];
-    moveTo(z.nv, mm);
+    z.nv.drawScene();
   }
 
   function onLocation(sp, key, loc) {
