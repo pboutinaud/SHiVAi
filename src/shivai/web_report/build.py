@@ -93,8 +93,12 @@ def _rel(path: Optional[Path], start: Path) -> Optional[str]:
 
 
 def _url(path: Path, start: Path) -> str:
-    """Relative URL from a page folder to a file (for --link_images)."""
-    return urllib.parse.quote(_rel(Path(path).resolve(), start))
+    """Relative URL from a page folder to a file (for --link_images).
+
+    Symlinks are kept as they are (not resolved), so a results folder made of links to files
+    stored elsewhere still gives URLs inside the served folder; http.server follows them.
+    """
+    return urllib.parse.quote(_rel(Path(os.path.abspath(path)), start))
 
 
 def serve_root(results: Path, out_dir: Path) -> Path:

@@ -17,6 +17,7 @@ FLAIR is registered into it. CMB are segmented in the SWI crop.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -59,10 +60,19 @@ def _subject_dirs(root: Path) -> Dict[str, Path]:
     found = {}
     if not root.is_dir():
         return found
-    for path in sorted(root.rglob('*')):
-        if path.is_file() and path.parent != root:
-            found.setdefault(path.parent.relative_to(root).as_posix(), path.parent)
-    return found
+    seen = set()
+    # os.walk with followlinks: subject folders may be symlinks to files stored elsewhere
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+        real = os.path.realpath(dirpath)
+        if real in seen:  # symlink loop
+            dirnames[:] = []
+            continue
+        seen.add(real)
+        dirnames.sort()
+        folder = Path(dirpath)
+        if folder != root and any((folder / f).is_file() for f in filenames):
+            found.setdefault(folder.relative_to(root).as_posix(), folder)
+    return dict(sorted(found.items()))
 
 
 def _pick_image(folder: Path, prefer: str = '') -> Optional[Path]:

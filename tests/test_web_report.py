@@ -243,6 +243,39 @@ def test_build_report_link_images(tmp_path, capsys):
         cli_main(['--results', str(tmp_path), '--out', str(out), '--link_images', '--no_images'])
 
 
+def test_link_images_keeps_symlinks_inside_results(tmp_path):
+    """A results folder made of symlinks to files elsewhere: links must stay inside it."""
+    store = make_results(tmp_path / 'elsewhere', sid='sub-01', with_swi=False)
+    res = tmp_path / 'proj' / 'results'
+    for f in store.rglob('*'):
+        if f.is_file():
+            target = res / f.relative_to(store)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(f)
+    out = tmp_path / 'proj' / 'web'
+    build_report(res, out, link_images=True, log=lambda *a: None)
+    page = out / 'subjects' / 'sub-01'
+    text = (page / 'data.js').read_text()
+    links = json.loads(re.search(r'window\.SHIVA_LINKS = (\{.*?\});', text, re.S).group(1))
+    assert set(links) == {'t1', 'flair', 'lab_pvs', 'lab_wmh'}
+    for url in links.values():
+        assert url.startswith('../../../results/')
+        assert (page / url).is_file()
+
+
+def test_discover_follows_symlinked_subject_folders(tmp_path):
+    store = make_results(tmp_path / 'elsewhere', sid='sub-01', with_swi=False)
+    res = tmp_path / 'proj' / 'results'
+    for sub in ('segmentations/pvs_segmentation', 'segmentations/wmh_segmentation',
+                'shiva_preproc/t1_preproc', 'shiva_preproc/flair_preproc'):
+        (res / sub).mkdir(parents=True)
+        (res / sub / 'sub-01').symlink_to(store / sub / 'sub-01', target_is_directory=True)
+    (res / 'segmentations' / 'pvs_segmentation' / 'loop').symlink_to(res / 'segmentations', target_is_directory=True)
+    [subj] = discover_subjects(res)
+    assert subj.subject_id == 'sub-01'
+    assert set(subj.images) == {'t1', 'flair'} and set(subj.markers) == {'pvs', 'wmh'}
+
+
 @pytest.mark.skipif(shutil.which('node') is None, reason='node not installed')
 @pytest.mark.parametrize('name', ['subject.js', 'index.js'])
 def test_javascript_syntax(name):
