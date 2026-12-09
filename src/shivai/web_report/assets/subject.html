@@ -34,6 +34,19 @@
         <select id="zoom-bg" aria-label="Zoom view image"></select>
       </div>
       <div class="zoom-canvas"><canvas id="cv-zoom"></canvas></div>
+      <div class="split-bar">
+        <button id="split-btn" class="pill" type="button" disabled>&#9986; Split</button>
+        <span id="split-tools" hidden>
+          <select id="split-mode" aria-label="How the drawing divides the cluster">
+            <option value="grow" title="Each voxel goes to the nearer drawn part, measured through the cluster">Grow in 3D</option>
+            <option value="cut" title="The drawing is extended straight through all slices">Cut through slices</option>
+          </select>
+          <button id="split-clear" class="pill" type="button">Clear</button>
+          <button id="split-cancel" class="pill" type="button" title="Esc">Cancel</button>
+          <button id="split-apply" class="save" type="button" disabled>Apply</button>
+        </span>
+        <span id="split-status" class="muted"></span>
+      </div>
     </div>
     <nav id="marker-tabs" class="tabs" aria-label="Markers"></nav>
     <div class="filters">
@@ -55,6 +68,7 @@
     </div>
     <div class="review-bar">
       <span id="rm-count" class="muted"></span>
+      <button id="undo-split" class="pill" type="button" hidden title="Undo the last split of this marker">Undo split</button>
       <button id="restore-all" class="pill" type="button" hidden>Restore all</button>
       <button id="save-clean" class="save" type="button">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>

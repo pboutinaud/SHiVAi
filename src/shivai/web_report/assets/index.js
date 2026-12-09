@@ -6,6 +6,18 @@
   const markers = Object.keys(D.markers);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let sortKey = 'subject_id';
+
+  // Edits made on the subject pages (removed and split clusters), remembered by this browser
+  function review(s) {
+    const key = `shiva_web_report:${D.results || ''}:${s.subject_id}`;
+    let removed = 0;
+    let split = 0;
+    try {
+      Object.values(JSON.parse(localStorage.getItem(`${key}:removed`) || '{}')).forEach((l) => { removed += l.length; });
+      Object.values(JSON.parse(localStorage.getItem(`${key}:splits`) || '{}')).forEach((l) => { split += l.length; });
+    } catch (err) { /* storage unavailable */ }
+    return { removed, split, n: removed + split };
+  }
   let sortDir = 1;
 
   $('meta').textContent = `${D.subjects.length} subject${D.subjects.length === 1 ? '' : 's'} · generated ${D.generated.replace('T', ' ')} · from ${D.results}`;
@@ -15,11 +27,11 @@
     cols.push({ key: `${m}.n_clusters`, label: 'n', num: true, marker: m });
     cols.push({ key: `${m}.total_mm3`, label: 'mm³', num: true, marker: m });
   });
-  cols.push({ key: 'failed_qc', label: 'QC' }, { key: 'pdf', label: 'PDF' });
+  cols.push({ key: 'failed_qc', label: 'QC' }, { key: 'review', label: 'Review' }, { key: 'pdf', label: 'PDF' });
 
   const groupRow = '<tr><th colspan="2"></th>'
     + markers.map((m) => `<th class="group" colspan="2" style="--gc:${D.markers[m].color}" title="${esc(D.markers[m].long)}">${esc(D.markers[m].name)}</th>`).join('')
-    + '<th colspan="2"></th></tr>';
+    + '<th colspan="3"></th></tr>';
   $('subject-head').innerHTML = groupRow + '<tr>' + cols.map((c) => `<th data-key="${c.key}"${c.num ? ' class="num"' : ''}>${c.label}</th>`).join('') + '</tr>';
 
   function value(s, key) {
@@ -30,6 +42,7 @@
     if (key === 'images') return s.images.join(' ');
     if (key === 'failed_qc') return s.failed_qc.length;
     if (key === 'pdf') return s.pdf_report ? 1 : 0;
+    if (key === 'review') return review(s).n;
     return s[key];
   }
 
@@ -50,6 +63,8 @@
         cells.push(r ? `<td class="num">${r.n_clusters}</td><td class="num">${r.total_mm3.toFixed(1)}</td>` : '<td class="num muted">–</td><td class="num muted">–</td>');
       });
       cells.push(s.failed_qc.length ? `<td><span class="badge warn" title="${esc(s.failed_qc.join(', '))}">Failed</span></td>` : '<td class="muted">OK</td>');
+      const r = review(s);
+      cells.push(r.n ? `<td title="Edits saved in this browser; save the cleaned maps from the subject page">${[r.removed ? `${r.removed} removed` : '', r.split ? `${r.split} split` : ''].filter(Boolean).join(', ')}</td>` : '<td class="muted">–</td>');
       cells.push(s.pdf_report ? `<td><a href="${esc(s.pdf_report)}" target="_blank" rel="noopener">PDF</a></td>` : '<td class="muted">–</td>');
       return `<tr>${cells.join('')}</tr>`;
     }).join('');

@@ -113,6 +113,15 @@ tbody tr:hover { background: var(--row-hover); }
 .clusters tr.removed td:not(.rm) { text-decoration: line-through; color: var(--muted); }
 .review-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); }
 .review-bar #rm-count { flex: 1; font-size: 12px; min-width: 0; }
-.review-bar .save { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--accent-text);
+.review-bar .save, .split-bar .save { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--accent-text);
   border: 0; border-radius: 6px; padding: 5px 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.review-bar .save:disabled { opacity: .45; cursor: not-allowed; }
+.review-bar .save:disabled, .split-bar .save:disabled { opacity: .45; cursor: not-allowed; }
+
+/* split a cluster */
+.split-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: 12px; }
+.split-bar #split-tools { display: inline-flex; gap: 6px; align-items: center; }
+.split-bar #split-tools[hidden] { display: none; }
+.split-bar select { font-size: 12px; }
+.split-bar #split-status { flex: 1 1 100%; min-height: 1.2em; }
+.zoom-canvas.drawing { outline: 2px solid #ffe600; outline-offset: -2px; cursor: crosshair; }
+.clusters td .from { font-size: 11px; }
