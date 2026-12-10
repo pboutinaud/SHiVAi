@@ -210,6 +210,17 @@
     { sliceType: 2, position: [2 / 3, 0.5, 1 / 3, 0.5] },
   ];
 
+  // contrast of each background image as loaded, restored by Reset view (right-drag changes it)
+  const initialContrast = new Map();
+  function resetContrast(nv) {
+    let changed = false;
+    nv.volumes.forEach((vol) => {
+      const c = initialContrast.get(vol);
+      if (c && (vol.cal_min !== c[0] || vol.cal_max !== c[1])) { [vol.cal_min, vol.cal_max] = c; changed = true; }
+    });
+    if (changed) nv.updateGLVolume();
+  }
+
   async function buildViewers() {
     const grid = $('viewer-grid');
     for (const sp of spaces) {
@@ -223,6 +234,7 @@
         addColormaps(nv);
         const bg = await loadVolume(key, { colormap: 'gray' });
         nv.addVolume(bg);
+        initialContrast.set(bg, [bg.cal_min, bg.cal_max]);
         const markerIdx = {};
         for (const m of S.spaces[sp].markers) {
           const lab = await loadVolume(`lab_${m}`, { colormap: `shiva_${m}`, cal_min: 0, cal_max: 1, trustCalMinMax: true, opacity: state.opacity });
@@ -256,6 +268,7 @@
     for (const key of S.spaces[sp].images) {
       const v = await loadVolume(key, { colormap: 'gray', opacity: 0 });
       z.nv.addVolume(v); z.bgIdx[key] = z.nv.volumes.length - 1;
+      initialContrast.set(v, [v.cal_min, v.cal_max]);
     }
     for (const m of S.spaces[sp].markers) {
       const v = await loadVolume(`lab_${m}`, { colormap: `shiva_hl_${m}`, cal_min: 0, cal_max: 3, trustCalMinMax: true, opacity: 0 });
@@ -778,7 +791,8 @@
     all.forEach((nv) => nv.setRadiologicalConvention(e.target.checked));
   });
   $('reset-view').addEventListener('click', () => {
-    Object.values(state.viewers).forEach((v) => { v.nv.scene.pan2Dxyzmm = [0, 0, 0, 1]; v.nv.drawScene(); });
+    Object.values(state.viewers).forEach((v) => { resetContrast(v.nv); v.nv.scene.pan2Dxyzmm = [0, 0, 0, 1]; v.nv.drawScene(); });
+    if (state.zoom) { resetContrast(state.zoom.nv); state.zoom.nv.drawScene(); }
   });
 
 
@@ -1038,7 +1052,8 @@
     renderRows();
     updateReviewBar();
   });
-  window.SHIVA_REPORT_API = { cleanedNifti, setRemoved, splitCluster, undoSplit, rasOf, nativeOfRas, rowFor }; // for tests
+  window.SHIVA_REPORT_API = { cleanedNifti, setRemoved, splitCluster, undoSplit, rasOf, nativeOfRas, rowFor,
+    viewers: () => Object.values(state.viewers).map((v) => v.nv), zoomViewer: () => state.zoom && state.zoom.nv }; // for tests
 
   // ---------- start ----------
   async function start() {
