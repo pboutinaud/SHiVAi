@@ -125,3 +125,7 @@ tbody tr:hover { background: var(--row-hover); }
 .split-bar #split-status { flex: 1 1 100%; min-height: 1.2em; }
 .zoom-canvas.drawing { outline: 2px solid #ffe600; outline-offset: -2px; cursor: crosshair; }
 .clusters td .from { font-size: 11px; }
+
+/* while splitting: wider panel and a taller zoom view; the main viewers keep the context */
+.splitting .layout { grid-template-columns: minmax(0, 1fr) minmax(420px, 58%); }
+.splitting .zoom-canvas { height: clamp(300px, 60vh, 720px); }

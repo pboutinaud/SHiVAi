@@ -203,6 +203,13 @@
     { sliceType: 2, position: [2 / 3, 0, 1 / 3, 1] },
   ];
 
+  // While splitting, the zoom view is larger: the drawing slice (axial) on the left, the other two on the right
+  const SPLIT_ZOOM_LAYOUT = [
+    { sliceType: 0, position: [0, 0, 2 / 3, 1] },
+    { sliceType: 1, position: [2 / 3, 0, 1 / 3, 0.5] },
+    { sliceType: 2, position: [2 / 3, 0.5, 1 / 3, 0.5] },
+  ];
+
   async function buildViewers() {
     const grid = $('viewer-grid');
     for (const sp of spaces) {
@@ -788,12 +795,35 @@
     $('split-tools').hidden = !sp;
     $('split-apply').disabled = !(sp && sp.result);
     document.querySelector('.zoom-canvas').classList.toggle('drawing', Boolean(sp));
+    document.body.classList.toggle('splitting', Boolean(sp));
     if (!sp) setSplitStatus('');
   }
 
   function clearDrawing() {
     const nv = state.zoom && state.zoom.nv;
     if (nv && nv.drawBitmap) { nv.drawBitmap.fill(0); nv.refreshDrawing(true); }
+  }
+
+  function setPenShape() {
+    const z = state.zoom;
+    if (z) z.nv.opts.penType = Number($('split-shape').value) || 0;
+    if (state.split) setSplitStatus(drawHint(state.split.label));
+  }
+
+  function drawHint(label) {
+    return $('split-shape').value === '2'
+      ? `Drag an ellipse over the part of #${label} to separate, on any slice of the zoomed view.`
+      : `Draw around the part of #${label} to separate, on any slice of the zoomed view.`;
+  }
+
+  // The panels change size when a split starts or ends: re-centre the zoom on the cluster once they have
+  function refitZoom(layout) {
+    const z = state.zoom;
+    if (!z) return;
+    z.nv.setCustomLayout(layout);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (z.row) updateZoom(z.marker, z.row, { keepView: false });
+    }));
   }
 
   function startSplit() {
@@ -803,12 +833,14 @@
     state.split = { marker: sel.marker, label: sel.label, mode: $('split-mode').value, strokes: [], prev: null, result: null };
     z.nv.setDrawingEnabled(true);
     z.nv.setPenValue(1, true);
+    setPenShape();
     z.nv.setDrawOpacity(0.3);
     clearDrawing();
     state.split.prev = new Uint8Array(z.nv.drawBitmap.length);
     z.nv.onDrawingChanged = (action) => { if (action === 'draw') onStroke(); };
     updateSplitBar();
-    setSplitStatus(`Draw around the part of #${sel.label} to separate, on any slice of the zoomed view.`);
+    setSplitStatus(drawHint(sel.label));
+    refitZoom(SPLIT_ZOOM_LAYOUT);
   }
 
   function endSplit() {
@@ -819,9 +851,9 @@
       z.nv.onDrawingChanged = () => {};
       clearDrawing();
       z.nv.setDrawingEnabled(false);
-      if (sp && z.row) updateZoom(z.marker, z.row, { keepView: true });
     }
     updateSplitBar();
+    if (z && sp) refitZoom(ZOOM_LAYOUT);
   }
 
   // A stroke has been drawn (NiiVue fills the closed outline): keep its voxels and its plane
@@ -849,7 +881,7 @@
     sp.mode = $('split-mode').value;
     if (!sp.strokes.length) {
       sp.result = null;
-      setSplitStatus(`Draw around the part of #${sp.label} to separate, on any slice of the zoomed view.`);
+      setSplitStatus(drawHint(sp.label));
     } else {
       const res = splitCluster(sp.marker, sp.label, sp.strokes, sp.mode);
       sp.result = res.error ? null : res;
@@ -911,6 +943,7 @@
     previewSplit();
   });
   $('split-mode').addEventListener('change', previewSplit);
+  $('split-shape').addEventListener('change', setPenShape);
   $('undo-split').addEventListener('click', () => undoSplit(state.marker));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.split) endSplit();

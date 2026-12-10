@@ -37,6 +37,10 @@
       <div class="split-bar">
         <button id="split-btn" class="pill" type="button" disabled>&#9986; Split</button>
         <span id="split-tools" hidden>
+          <select id="split-shape" aria-label="Drawing tool">
+            <option value="0" title="Draw a closed outline; it is filled">Freehand</option>
+            <option value="2" title="Drag from one corner to the opposite corner">Ellipse</option>
+          </select>
           <select id="split-mode" aria-label="How the drawing divides the cluster">
             <option value="grow" title="Each voxel goes to the nearer drawn part, measured through the cluster">Grow in 3D</option>
             <option value="cut" title="The drawing is extended straight through all slices">Cut through slices</option>

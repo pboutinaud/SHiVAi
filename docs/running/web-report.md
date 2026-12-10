@@ -80,9 +80,12 @@ or `Delete`). It disappears from the overlays and is struck through in the list;
 
 If a cluster joins two lesions, or a lesion and a false positive, split it:
 
-1. Select the cluster and click **Split** under the zoomed view (its frame turns yellow).
+1. Select the cluster and click **Split** under the zoomed view. The zoomed view gets larger
+   (axial on the left, coronal and sagittal on the right; its frame turns yellow) and the main
+   viewers narrower, keeping the whole-brain context.
 2. Draw around the part to separate, on a slice of the zoomed view where the two parts can be told
-   apart (any of the three planes; the outline is closed and filled when you release the mouse).
+   apart (any of the three planes). With **Freehand** the outline is closed and filled when you
+   release the mouse; with **Ellipse**, drag from one corner of the ellipse to the opposite one.
 3. The preview shows the part to separate in white and the rest in yellow, with their volumes and
    centres. With **Grow in 3D**, every voxel of the cluster goes to the nearer part, measured through
    the cluster from what you drew and from the rest of the cluster on that slice, so the split
