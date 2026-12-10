@@ -63,8 +63,11 @@ so they match the "Whole brain" rows of the `*_stats.csv` files.
 
 ## Using the subject page
 
-- Click in an image to move the crosshair in all panels; scroll to change slice; right-drag to change
-  the contrast. **Reset view** undoes zoom, pan and contrast changes (in the zoomed view too).
+- Click in an image to move the crosshair in all panels; scroll to change slice; **Ctrl**/**⌘** +
+  scroll (or a trackpad pinch) to zoom; **Shift** + drag (or middle-drag) to pan; right-drag to change
+  the contrast. These work in the zoomed view too. A reminder is shown under the viewers.
+  **Reset view** undoes zoom, pan and contrast in every panel and re-centres the zoomed view on the
+  selected cluster.
 - Tick or untick a marker in the top bar to show or hide its overlay; the slider sets the opacity.
   Both apply to the zoomed view too.
   **Radiological** shows the left hemisphere on the right of the screen.

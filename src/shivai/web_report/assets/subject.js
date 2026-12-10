@@ -182,13 +182,30 @@
     return NV.NVImage.loadFromBase64({ base64: b64, name: `${key}.nii${gz ? '.gz' : ''}`, ...opts });
   }
 
+  // Mouse: left click = crosshair, Shift+left or middle drag = pan, right drag = contrast,
+  // Ctrl/Cmd + wheel (or a trackpad pinch) = zoom, wheel = slice
+  const DRAG = { contrast: 1, pan: 3, crosshair: 8 };
   function makeNV(canvas, extra = {}) {
     const nv = new NV.Niivue({
       backColor: [0, 0, 0, 1], show3Dcrosshair: false, isColorbar: false, crosshairWidth: 1,
       crosshairColor: [0.25, 0.95, 0.45, 0.85], crosshairGap: 10, isResizeCanvas: true,
-      isDragDropEnabled: false, ...extra,
+      isDragDropEnabled: false,
+      dragMode: DRAG.contrast,
+      ...extra,
     });
     nv.attachToCanvas(canvas);
+    nv.opts.mouseEventConfig = { // not taken by the constructor
+      leftButton: { primary: DRAG.crosshair, withShift: DRAG.pan, withCtrl: DRAG.crosshair },
+      rightButton: DRAG.contrast,
+      centerButton: DRAG.pan,
+    };
+    // NiiVue zooms on the wheel only in pan mode: switch to it for this one event
+    canvas.parentElement.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      nv.opts.dragMode = DRAG.pan;
+      setTimeout(() => { nv.opts.dragMode = DRAG.contrast; }, 0);
+    }, { capture: true, passive: false });
     return nv;
   }
 
@@ -792,7 +809,11 @@
   });
   $('reset-view').addEventListener('click', () => {
     Object.values(state.viewers).forEach((v) => { resetContrast(v.nv); v.nv.scene.pan2Dxyzmm = [0, 0, 0, 1]; v.nv.drawScene(); });
-    if (state.zoom) { resetContrast(state.zoom.nv); state.zoom.nv.drawScene(); }
+    const z = state.zoom;
+    if (z) {
+      resetContrast(z.nv);
+      if (z.row) updateZoom(z.marker, z.row); else z.nv.drawScene();
+    }
   });
 
 

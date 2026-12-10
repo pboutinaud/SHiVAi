@@ -79,6 +79,8 @@ tbody tr:hover { background: var(--row-hover); }
 .viewer .vlabel { position: absolute; top: 6px; left: 8px; z-index: 2; font-weight: 600; font-size: 13px;
   background: rgba(0,0,0,.55); padding: 1px 8px; border-radius: 4px; pointer-events: none; }
 .locbar { font-family: var(--mono); font-size: 12px; color: var(--muted); min-height: 18px; }
+.viewers .hint { font-size: 12px; line-height: 1.5; }
+.viewers .hint kbd { font: 11px var(--mono); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; background: var(--surface-2); }
 .panel { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); }
 .zoom-box { padding: 8px 10px 6px; border-bottom: 1px solid var(--border); }
 .zoom-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
