@@ -20,6 +20,7 @@
   --row-hover: #1d2430; --row-sel: #2a3b5c;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
 a { color: var(--accent); }

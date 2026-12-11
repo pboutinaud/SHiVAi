@@ -43,7 +43,8 @@ class SubjectFiles:
     images: Dict[str, Path] = field(default_factory=dict)  # 't1', 'flair', 'swi'
     markers: Dict[str, MarkerFiles] = field(default_factory=dict)
     pdf_report: Optional[Path] = None
-    failed_qc: List[str] = field(default_factory=list)  # failed QC metrics (empty: passed)
+    failed_qc: List[str] = field(default_factory=list)  # failed QC metrics (empty: passed or not checked)
+    qc_checked: bool = False  # a preprocessing QC file was found for the run
 
     @property
     def safe_id(self) -> str:
@@ -98,8 +99,8 @@ def _pick_labelled(folder: Path, marker: str) -> Optional[Path]:
     return cands[0] if cands else None
 
 
-def _read_failed_qc(results: Path) -> Dict[str, List[str]]:
-    """Subjects that failed the preprocessing QC, with the failed metrics.
+def _read_failed_qc(results: Path) -> Optional[Dict[str, List[str]]]:
+    """Subjects that failed the preprocessing QC, with the failed metrics; None without a QC file.
 
     SHiVAi writes ``{subject_id: [metric, ...]}`` (interfaces/post.py, QC_metrics_joiner).
     """
@@ -107,9 +108,9 @@ def _read_failed_qc(results: Path) -> Dict[str, List[str]]:
     try:
         content = json.loads(qc_file.read_text())
     except (OSError, ValueError):
-        return {}
+        return None
     if not isinstance(content, dict):
-        return {}
+        return None
     return {str(sid): [str(m) for m in (metrics if isinstance(metrics, list) else [metrics])]
             for sid, metrics in content.items()}
 
@@ -165,12 +166,13 @@ def discover_subjects(results: Path) -> List[SubjectFiles]:
 
     failed = _read_failed_qc(results)
     for sid, subj in subjects.items():
+        subj.qc_checked = failed is not None
         pdf = results / 'report' / sid / 'Shiva_report.pdf'
         if pdf.exists():
             subj.pdf_report = pdf
         # Nipype-era IDs may use '..' or '_' for the session separator
         for key in (sid, subj.safe_id, sid.replace('/', '..')):
-            if key in failed:
+            if failed and key in failed:
                 subj.failed_qc = sorted(set(failed[key]))
 
     # SHiVAi without a T1 (CMB only) puts the SWI in 'swi_preproc' as image 1, and CMB in the SWI crop

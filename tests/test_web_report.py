@@ -127,12 +127,14 @@ def test_discover_finds_images_markers_and_skips_native(tmp_path):
     assert subj.markers['cmb'].census is None
     assert subj.pdf_report is not None
     assert subj.failed_qc == ['bad registration']
+    assert subj.qc_checked
 
 
 def test_discover_sessions(tmp_path):
     make_results(tmp_path, sid='sub-01/ses-A1', with_swi=False)
     make_results(tmp_path, sid='sub-01/ses-B2', with_swi=False)
     subjects = discover_subjects(tmp_path / 'results')
+    assert all(not s.qc_checked and s.failed_qc == [] for s in subjects)  # no QC file: not checked
     assert [s.subject_id for s in subjects] == ['sub-01/ses-A1', 'sub-01/ses-B2']
     assert subjects[0].safe_id == 'sub-01_ses-A1'
 
@@ -172,6 +174,7 @@ def test_build_report(tmp_path):
     assert data['subjects'][0]['markers']['pvs'] == {'n_clusters': 3, 'total_mm3': 26.0, 'max_mm3': 18.0}
     assert data['subjects'][0]['images'] == ['t1', 'flair', 'swi']
     assert 'cmb' not in data['subjects'][1]['markers']
+    assert data['subjects'][0]['qc_checked'] is False  # no QC file in this results folder
 
     page = out / 'subjects' / 'sub-01'
     assert '../../assets/niivue.umd.js' in (page / 'index.html').read_text()

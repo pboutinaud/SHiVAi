@@ -40,10 +40,15 @@
       return s.markers[m] ? s.markers[m][k] : -1;
     }
     if (key === 'images') return s.images.join(' ');
-    if (key === 'failed_qc') return s.failed_qc.length;
+    if (key === 'failed_qc') return s.qc_checked === false ? -1 : s.failed_qc.length;
     if (key === 'pdf') return s.pdf_report ? 1 : 0;
     if (key === 'review') return review(s).n;
     return s[key];
+  }
+
+  const NO_QC = 'Not checked: no preprocessing QC file (results_summary/preproc_qc/failed_qc.json) in the results folder';
+  if (D.subjects.length && D.subjects.every((s) => s.qc_checked === false)) {
+    $('only-qc').closest('label').hidden = true;  // nothing to filter on
   }
 
   function render() {
@@ -62,7 +67,8 @@
         const r = s.markers[m];
         cells.push(r ? `<td class="num">${r.n_clusters}</td><td class="num">${r.total_mm3.toFixed(1)}</td>` : '<td class="num muted">–</td><td class="num muted">–</td>');
       });
-      cells.push(s.failed_qc.length ? `<td><span class="badge warn" title="${esc(s.failed_qc.join(', '))}">Failed</span></td>` : '<td class="muted">OK</td>');
+      cells.push(s.failed_qc.length ? `<td><span class="badge warn" title="${esc(s.failed_qc.join(', '))}">Failed</span></td>`
+        : (s.qc_checked === false ? `<td class="muted" title="${NO_QC}">–</td>` : '<td class="muted" title="Not flagged by the preprocessing QC">OK</td>'));
       const r = review(s);
       cells.push(r.n ? `<td title="Edits saved in this browser; save the cleaned maps from the subject page">${[r.removed ? `${r.removed} removed` : '', r.split ? `${r.split} split` : ''].filter(Boolean).join(', ')}</td>` : '<td class="muted">–</td>');
       cells.push(s.pdf_report ? `<td><a href="${esc(s.pdf_report)}" target="_blank" rel="noopener">PDF</a></td>` : '<td class="muted">–</td>');

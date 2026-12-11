@@ -179,6 +179,7 @@ def build_subject(subj: SubjectFiles, out_dir: Path, with_images: bool = True,
     (page_dir / 'index.html').write_text(page, encoding='utf-8')
     return {'subject_id': subj.subject_id, 'href': f'subjects/{subj.safe_id}/index.html',
             'images': [k for k in IMAGE_NAMES if k in subj.images], 'markers': summary, 'failed_qc': subj.failed_qc,
+            'qc_checked': subj.qc_checked,
             'pdf_report': _rel(subj.pdf_report, out_dir)}
 
 

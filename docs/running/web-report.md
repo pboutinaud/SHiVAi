@@ -4,7 +4,11 @@
 segmentations, subject by subject:
 
 - an **index page** listing every subject, with the number and total volume of the clusters of each
-  marker, the preprocessing QC flag and a link to the PDF report;
+  marker, the preprocessing QC flag and a link to the PDF report. The QC column reads
+  `results_summary/preproc_qc/failed_qc.json`: **Failed** (hover for the failed metrics) when SHiVAi
+  flagged the subject (a metric that is an outlier in the run, from 10 subjects up, or a failed
+  intensity normalisation), **OK** when it did not, and **–** when the results folder has no QC file
+  (for example a folder of links to other results), so nothing was checked;
 - a **subject page** with synchronised T1 and FLAIR viewers (a large axial slice, with coronal and
   sagittal slices below) and switchable PVS, WMH, lacune and CMB overlays;
 - next to the viewers, the **list of clusters** of each marker, with volume, brain region and
