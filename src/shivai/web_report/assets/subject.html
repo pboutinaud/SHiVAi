@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · SHiVAi report</title>
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body class="subject-page">
+<header class="topbar">
+  <a class="back" href="../../index.html" title="All subjects">&larr; All subjects</a>
+  <h1 id="subject-title">{{TITLE}}</h1>
+  <span id="qc-badge" class="badge warn" hidden>Failed QC</span>
+  <a id="pdf-link" class="pill" hidden target="_blank" rel="noopener">PDF report</a>
+  <nav id="space-tabs" class="seg" aria-label="Image space"></nav>
+  <div class="spacer"></div>
+  <div id="overlay-toggles" class="toggles" aria-label="Overlays"></div>
+  <label class="slider" title="Overlay opacity">Opacity
+    <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+  <label class="check" title="Show the left hemisphere on the right of the screen">
+    <input id="radio" type="checkbox"> Radiological</label>
+  <button id="reset-view" class="pill" type="button" title="Reset zoom, pan and contrast">Reset view</button>
+</header>
+<div id="warnings" class="warnings" hidden></div>
+<main class="layout">
+  <section class="viewers" id="viewers">
+    <div id="viewer-grid" class="viewer-grid"></div>
+    <div class="locbar" id="locbar"></div>
+    <div class="hint muted">Click: move crosshair · Scroll: change slice · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+scroll or pinch: zoom · <kbd>Shift</kbd>+drag or middle-drag: pan · Right-drag: contrast · <b>Reset view</b> undoes zoom, pan and contrast</div>
+  </section>
+  <aside class="panel">
+    <div class="zoom-box">
+      <div class="zoom-head">
+        <span id="zoom-title">Select a cluster</span>
+        <select id="zoom-bg" aria-label="Zoom view image"></select>
+      </div>
+      <div class="zoom-canvas"><canvas id="cv-zoom"></canvas></div>
+      <div class="split-bar">
+        <button id="split-btn" class="pill" type="button" disabled>&#9986; Split</button>
+        <span id="split-tools" hidden>
+          <select id="split-shape" aria-label="Drawing tool">
+            <option value="0" title="Draw a closed outline; it is filled">Freehand</option>
+            <option value="2" title="Drag from one corner to the opposite corner">Ellipse</option>
+          </select>
+          <select id="split-mode" aria-label="How the drawing divides the cluster">
+            <option value="grow" title="Each voxel goes to the nearer drawn part, measured through the cluster">Grow in 3D</option>
+            <option value="cut" title="The drawing is extended straight through all slices">Cut through slices</option>
+          </select>
+          <button id="split-clear" class="pill" type="button">Clear</button>
+          <button id="split-cancel" class="pill" type="button" title="Esc">Cancel</button>
+          <button id="split-apply" class="save" type="button" disabled>Apply</button>
+        </span>
+        <span id="split-status" class="muted"></span>
+      </div>
+    </div>
+    <nav id="marker-tabs" class="tabs" aria-label="Markers"></nav>
+    <div class="filters">
+      <label>Region <select id="f-region"><option value="">All</option></select></label>
+      <label>Min volume <input id="f-minvol" type="number" min="0" step="1" value="0"> mm³</label>
+      <span id="f-count" class="muted"></span>
+    </div>
+    <div class="table-wrap" id="table-wrap" tabindex="0" aria-label="Clusters (use up and down arrows)">
+      <table class="clusters">
+        <thead><tr>
+          <th class="rm" title="Tick to remove a cluster after review (x or Delete toggles the selected one)">Remove</th>
+          <th data-key="label" class="num" title="Cluster label in the labelled map">#</th>
+          <th data-key="volume_mm3" class="num">Volume (mm³)</th>
+          <th data-key="region">Region</th>
+          <th data-key="peak_mm" class="num" title="A voxel of the cluster near its centre (scanner mm); sorts by z">x, y, z</th>
+        </tr></thead>
+        <tbody id="cluster-rows"></tbody>
+      </table>
+    </div>
+    <div class="review-bar">
+      <span id="rm-count" class="muted"></span>
+      <button id="undo-split" class="pill" type="button" hidden title="Undo the last split of this marker">Undo split</button>
+      <button id="restore-all" class="pill" type="button" hidden>Restore all</button>
+      <button id="save-clean" class="save" type="button">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span id="save-label">Save cleaned</span>
+      </button>
+    </div>
+  </aside>
+</main>
+<script src="../../assets/niivue.umd.js"></script>
+<script src="data.js"></script>
+<script src="../../assets/subject.js"></script>
+</body>
+</html>
