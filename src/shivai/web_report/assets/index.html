@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="assets/report.css">
+</head>
+<body class="index-page">
+<header class="index-head">
+  <h1>{{TITLE}}</h1>
+  <p class="muted" id="meta"></p>
+</header>
+<main class="index-main">
+  <div class="filters">
+    <input id="search" type="search" placeholder="Filter subjects" aria-label="Filter subjects">
+    <label class="check"><input id="only-qc" type="checkbox"> Failed QC only</label>
+    <span id="count" class="muted"></span>
+  </div>
+  <div class="table-wrap index-table">
+    <table class="subjects">
+      <thead id="subject-head"></thead>
+      <tbody id="subject-rows"></tbody>
+    </table>
+  </div>
+  <p class="muted small">Counts and volumes are computed from the labelled cluster maps (whole brain).
+    This report is a set of local files: images are not sent anywhere.</p>
+</main>
+<script>window.SHIVA_INDEX = {{DATA}};</script>
+<script src="assets/index.js"></script>
+</body>
+</html>
